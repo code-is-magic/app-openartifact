@@ -35,3 +35,17 @@ ifeq ($(IN_DEVCONTAINER),1)
 registry-check: ## check the upstream registry with disposable data
 	python3 -B registry/verify.py
 endif
+
+HOST_TARGETS += image
+.PHONY: image
+image: ## build and label the file-input image locally with IMAGE=<tag>
+	revision=$${GITHUB_SHA:-$$(git rev-parse HEAD)} && docker build \
+		--label org.opencontainers.image.source=https://github.com/code-is-magic/app-openartifact \
+		--label org.opencontainers.image.revision="$$revision" \
+		--tag "$${IMAGE:?set IMAGE to a local image tag}" registry/launcher
+
+SMOKE_CHECKS += registry-image-check
+HOST_TARGETS += registry-image-check
+.PHONY: registry-image-check
+registry-image-check: ## check mounted credentials on a fresh build or an existing local IMAGE
+	python3 -B registry/verify.py --image

@@ -1,0 +1,25 @@
+# Disposable test overlay. Null removes the stock fixture's inline environment.
+services:
+  client:
+    volumes:
+      - db-input:/run/db
+      - registry-input:/run/registry
+  db:
+    environment:
+      POSTGRES_PASSWORD:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - db-input:/run/secrets:ro
+  registry:
+    image: ${LAUNCH_IMAGE:?build the test image}
+    pull_policy: never
+    environment:
+      DB_PASSWORD:
+      AUTH_HMAC_KEY:
+      OPENARTIFACT_SECRET_KEY:
+      OPENARTIFACT_BOOTSTRAP_ADMIN_PASSWORD_FILE:
+    volumes:
+      - registry-input:/run/secrets:ro
+volumes:
+  db-input: {}
+  registry-input: {}

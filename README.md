@@ -4,7 +4,7 @@ Run a disposable [OpenArtifact](https://github.com/openartifact/openartifact) re
 
 ## Run the check
 
-Install Docker with Compose, Python 3 and Node.js. The project devcontainer supplies the remaining tooling. From the checkout run these commands.
+Install Docker with Compose, Python 3.12 or newer and Node.js. The project devcontainer supplies the remaining tooling. From the checkout run these commands.
 
 ```sh
 make up
@@ -34,3 +34,20 @@ flowchart LR
 **A4 · Scope.** CI uses synthetic byte streams and checks permissions, immutability, retries, missing files and fresh reads after recreation. Real collection installation and a restore from independent backups require separate consumer evidence. Recreating containers reuses the volumes.
 
 See [REPO.md](REPO.md) for the layout, [template docs](docs/template/README.md) for lifecycle commands and [the pinned images](registry/compose.yaml) for versions. Changes require review and green CI. Repository policy is managed through the organisation's approved settings procedure.
+
+## Run the file-input image
+
+**B1 · Build.** Run `make image IMAGE=local/openartifact:check` on the host, then `make registry-image-check IMAGE=local/openartifact:check` to exercise that local image. Omitting IMAGE from the check builds a temporary image and removes it afterwards. The core gate runs both the stock image test and the file-input test. The additional pinned Go image compiles a static launcher. Only its binary enters the pinned upstream image.
+
+**B2 · Inputs.** Mount each file read-only in `/run/secrets` as UID 10001, mode 0400. Supply distinct, randomly generated values. Each file accepts one optional trailing newline. The launcher rejects symlinks, missing files, unsupported environment variables and additional arguments. Keep anonymous reads disabled.
+
+| ID | File | Handoff |
+| --- | --- | --- |
+| B2a | `registry_admin_password` | Bootstrap password file for first start. Replacing it does not rotate the existing admin password. |
+| B2b | `registry_db_password` | Same value as the database's own password file. Supplied to DB_PASSWORD. |
+| B2c | `registry_storage_key` | OPENARTIFACT_SECRET_KEY. Retain separately for recovery. |
+| B2d | `registry_auth_hmac` | AUTH_HMAC_KEY. Retain separately for recovery. |
+
+Passwords accept 12–1024 printable ASCII characters excluding spaces. Keys accept 64–1024 ASCII letters or digits. All four accept a generated 64-character alphanumeric value. The launcher replaces itself with the stock server. The server's process environment still contains the three values it requires. Restrict host access and avoid process dumps. The integration test looks for the generated values in Docker configuration and logs before and after recreation.
+
+**B3 · Publish.** The manual image workflow tests the local image before publishing a new commit-specific tag from main. It checks the pulled digest against the tested local image. Deployments pin that digest separately.

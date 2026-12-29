@@ -1,0 +1,58 @@
+# Publish one reviewed revision manually. This workflow cannot deploy the image.
+name: image
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-image-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/code-is-magic/app-openartifact:sha-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build once and exercise the exact local image
+        run: |
+          make image
+          make registry-image-check
+          test "$(docker image inspect --format '{{.Architecture}}' "$IMAGE")" = amd64
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")" = "$GITHUB_SHA"
+      - name: Publish a new SHA tag and verify its registry digest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$IMAGE" >/dev/null 2>"$DOCKER_CONFIG/lookup"; then
+            echo "::error::This revision is already published. Select its original digest."
+            exit 1
+          fi
+          if ! grep -Eiq 'manifest unknown|no such manifest|manifest_unknown|404 Not Found' "$DOCKER_CONFIG/lookup"; then
+            echo "::error::Could not confirm the SHA tag is absent."
+            exit 1
+          fi
+          tested="$(docker image inspect --format '{{.Id}}' "$IMAGE")"
+          docker push "$IMAGE"
+          reference="$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")"
+          [[ "$reference" =~ ^ghcr\.io/code-is-magic/app-openartifact@sha256:[a-f0-9]{64}$ ]]
+          docker pull "$reference"
+          test "$(docker image inspect --format '{{.Id}}' "$reference")" = "$tested"
+          echo "$IMAGE@${reference#*@}" | tee -a "$GITHUB_STEP_SUMMARY"

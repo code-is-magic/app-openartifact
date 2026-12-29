@@ -61,6 +61,14 @@ def exercise() -> None:
         reader = json.loads(READER.read_text(encoding="utf-8"))
         READER.unlink()
         destination = Path("/tmp/recovered")
+        wrong = ("0" if manifest[0] != "0" else "1") + manifest[1:]
+        try:
+            fetch(BASE, reader, destination, lock, wrong, first_party="example")
+        except RuntimeError as exc:
+            if "SHA256SUMS failed (ValueError)" not in str(exc) or destination.exists():
+                raise
+        else:
+            raise RuntimeError("reader accepted the wrong manifest digest")
         fetch(BASE, reader, destination, lock, manifest, first_party="example")
         fetch(BASE, reader, destination, lock, manifest, first_party="example")
         print("Fresh retrieval and repeat verification passed after database and registry recreation")

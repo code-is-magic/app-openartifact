@@ -1,0 +1,59 @@
+# A disposable test only. No published ports, host paths or external network.
+services:
+  client:
+    image: python:3.14.10-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+    command: ["sleep", "infinity"]
+    volumes:
+      - bootstrap:/run/test
+  db:
+    image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?run via make registry-check}
+      POSTGRES_DB: registry
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "registry"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+  registry:
+    image: ghcr.io/openartifact/openartifact:0.33.0@sha256:fe995dee0a0f8278aa68102a7a9f6590037a249bbd5ddeacf1fdf8b052534d9e
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8080"
+      DB_HOST: db
+      DB_NAME: registry
+      DB_USER: postgres
+      DB_PASSWORD: ${TEST_DB_PASSWORD:?run via make registry-check}
+      DB_SSLMODE: disable
+      STORAGE_BACKEND: filesystem
+      STORAGE_PATH: /var/lib/artifacts
+      OPENARTIFACT_SECRET_KEY: ${TEST_KEY:?run via make registry-check}
+      AUTH_HMAC_KEY: ${TEST_HMAC:?run via make registry-check}
+      OPENARTIFACT_BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/test/admin-password
+    volumes:
+      - bootstrap:/run/test:ro
+      - blobs:/var/lib/artifacts
+      - backups:/var/lib/openartifact/backups
+      - scanners:/var/cache/openartifact/scanners
+    healthcheck:
+      test: ["CMD", "/app/openartifact", "-healthcheck"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+networks:
+  default:
+    internal: true
+volumes:
+  bootstrap: {}
+  postgres: {}
+  blobs: {}
+  backups: {}
+  scanners: {}

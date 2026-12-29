@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(make:*)",
+      "Bash(uv run:*)",
+      "Bash(uv sync:*)",
+      "Bash(uv lock:*)",
+      "Bash(uv tree:*)",
+      "Bash(prek run:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)"
+    ],
+    "ask": [
+      "Bash(make repo-apply *)",
+      "Bash(make * repo-apply)",
+      "Bash(make * repo-apply *)",
+      "Bash(make bootstrap *)",
+      "Bash(make * bootstrap)",
+      "Bash(make * bootstrap *)",
+      "Bash(make bootstrap-local *)",
+      "Bash(make * bootstrap-local)",
+      "Bash(make * bootstrap-local *)",
+      "Bash(make bootstrap-public *)",
+      "Bash(make * bootstrap-public)",
+      "Bash(make * bootstrap-public *)"
+    ],
+    "deny": ["Read(./.env)", "Read(./.env.*)", "Read(./**/.env)"]
+  }
+}

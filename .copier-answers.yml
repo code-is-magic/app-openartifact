@@ -1,0 +1,12 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: v2.9.0
+_src_path: gh:Richard-Lynch/template-core
+admin_bypass: false
+ask_targets:
+- repo-apply
+- bootstrap
+codeowners: '@code-is-magic/maintainers'
+description: Configuration and verification for the OpenArtifact registry.
+project_name: app-openartifact
+repo_owner: code-is-magic
+stacks: []

@@ -49,3 +49,10 @@ HOST_TARGETS += registry-image-check
 .PHONY: registry-image-check
 registry-image-check: ## check mounted credentials on a fresh build or an existing local IMAGE
 	python3 -B registry/verify.py --image
+
+HOST_TARGETS += seed-format
+.PHONY: seed-format
+seed-format: ## format Go sources with the same pinned builder used by the image
+	docker run --rm --network none --user "$$(id -u):$$(id -g)" \
+		-v "$(CURDIR)/registry/launcher:/src" -w /src \
+		"$$(awk 'NR==1 {print $$2}' registry/launcher/Dockerfile)" gofmt -w main.go seed

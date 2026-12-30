@@ -37,7 +37,7 @@ See [REPO.md](REPO.md) for the layout, [template docs](docs/template/README.md) 
 
 ## Run the file-input image
 
-**B1 · Build.** Run `make image IMAGE=local/openartifact:check` on the host, then `make registry-image-check IMAGE=local/openartifact:check` to exercise that local image. Omitting IMAGE from the check builds a temporary image and removes it afterwards. The core gate runs both the stock image test and the file-input test. The additional pinned Go image compiles a static launcher. Only its binary enters the pinned upstream image.
+**B1 · Build.** Run `make image IMAGE=local/openartifact:check` on the host, then `make registry-image-check IMAGE=local/openartifact:check` to exercise that local image. Omitting IMAGE from the check builds a temporary image and removes it afterwards. The core gate runs both the stock image test and the file-input test. The additional pinned Go image compiles the launcher and the optional seed service. Only the two binaries enter the pinned upstream image.
 
 **B2 · Inputs.** Mount each file read-only in `/run/secrets` as UID 10001, mode 0400. Supply distinct, randomly generated values. Each file accepts one optional trailing newline. The launcher rejects symlinks, missing files, unsupported environment variables and additional arguments. Keep anonymous reads disabled.
 
@@ -51,3 +51,15 @@ See [REPO.md](REPO.md) for the layout, [template docs](docs/template/README.md) 
 Passwords accept 12–1024 printable ASCII characters excluding spaces. Keys accept 64–1024 ASCII letters or digits. All four accept a generated 64-character alphanumeric value. The launcher replaces itself with the stock server. The server's process environment still contains the three values it requires. Restrict host access and avoid process dumps. The integration test looks for the generated values in Docker configuration and logs before and after recreation.
 
 **B3 · Publish.** The manual image workflow tests the local image before publishing a new commit-specific tag from main. It checks the pulled digest against the tested local image. Deployments pin that digest separately.
+
+## Optional emergency Galaxy origin
+
+**C1 · Isolation.** The default entrypoint still starts only the registry. To serve an offline set, use the same image in a separate, unprivileged service named `seed`. Override the entrypoint with `/app/seed`. Run as 10001:10001 with a read-only root, all capabilities dropped, no credentials, no published ports and only a read-only volume mounted at `/seed`. Any client on its network can read the set. Keep that network private. Use `/app/seed -healthcheck` to test `GET /health`.
+
+**C2 · Input.** An approved operator verifies the source and independent checksums first. Stage a directory of original, unmodified tarballs and a trusted `SHA256SUMS` file, readable by the service. Each line has one lowercase SHA-256 digest, two spaces and a basename of the form `namespace-name-x.y.z.tar.gz`. Use lowercase collection identifiers and stable releases. Include every required dependency in the seed or another reachable repository. No extra files, subdirectories or filesystem links. The service accepts up to 64 files totalling 12 MiB compressed, 256 MiB expanded per archive and 64 KiB each for the checksum file and each manifest. It reads only the regular root `MANIFEST.json` inside each archive and never extracts or follows archive links.
+
+**C3 · Activation.** Stop only the seed service while swapping the fully staged directory into `/seed/current`. Keep the previous directory outside `current` for rollback. Restart the service to validate the entire set and load an in-memory snapshot. A missing `current` starts healthy with no archives. Any invalid set prevents startup. Verify each required version, dependency and digest through the proxy before use. To roll back, restore the previous directory and restart. The service ignores changes on disk until restart.
+
+**C4 · Registry.** The origin `http://seed:8182` serves Galaxy v3 version lists, version details and exact downloads over GET and HEAD. Point a dedicated Ansible proxy at it. The launcher accepts the optional registry setting `OPENARTIFACT_ALLOW_PRIVATE_UPSTREAMS=true` only with that exact value. It is absent by default. Enabling it allows private upstreams across the instance, so review all upstreams and restrict network access and repository administration first. The seed has no publication dates or signatures and cannot enforce a minimum upstream age. Keep ordinary publication and version choice independent of this emergency input.
+
+**C5 · Check.** The pinned build runs Go tests. `make registry-image-check` also tests empty startup, a restart with a synthetic set, denied writes, dependency metadata and byte identity directly and through the real proxy. No real collections enter the build or test context.

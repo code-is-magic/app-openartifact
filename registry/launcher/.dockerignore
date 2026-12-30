@@ -1,2 +1,4 @@
 *
 !main.go
+!seed/main.go
+!seed/main_test.go

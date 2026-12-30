@@ -60,8 +60,12 @@ func main() {
 	}
 	env := os.Environ()
 	for _, setting := range env {
-		name, _, _ := strings.Cut(setting, "=")
+		name, value, _ := strings.Cut(setting, "=")
 		switch name {
+		case "OPENARTIFACT_ALLOW_PRIVATE_UPSTREAMS":
+			if value != "true" {
+				refuse("invalid private upstream setting")
+			}
 		case "HOME", "HOSTNAME", "PATH", "SSL_CERT_FILE", "OPENARTIFACT_SCANNER_CACHE_DIR",
 			"OPENARTIFACT_ROLE", "SERVER_HOST", "SERVER_PORT", "BASE_URL",
 			"DB_DRIVER", "DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_SSLMODE",

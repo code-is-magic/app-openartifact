@@ -4,6 +4,24 @@ services:
     volumes:
       - db-input:/run/db
       - registry-input:/run/registry
+      - snapshot:/seed
+  seed:
+    image: ${LAUNCH_IMAGE:?build the test image}
+    pull_policy: never
+    entrypoint: ["/app/seed"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 64m
+    cpus: 0.25
+    stop_grace_period: 1s
+    volumes:
+      - snapshot:/seed:ro
+    healthcheck:
+      test: [CMD, /app/seed, -healthcheck]
+      interval: 2s
+      timeout: 3s
+      retries: 10
   db:
     environment:
       POSTGRES_PASSWORD:
@@ -15,11 +33,13 @@ services:
     pull_policy: never
     environment:
       DB_PASSWORD:
+      OPENARTIFACT_ALLOW_PRIVATE_UPSTREAMS: "true"
       AUTH_HMAC_KEY:
       OPENARTIFACT_SECRET_KEY:
       OPENARTIFACT_BOOTSTRAP_ADMIN_PASSWORD_FILE:
     volumes:
       - registry-input:/run/secrets:ro
 volumes:
+  snapshot: {}
   db-input: {}
   registry-input: {}
